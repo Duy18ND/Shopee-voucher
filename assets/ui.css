@@ -1,0 +1,68 @@
+:root {
+  --ink: #10212b;
+  --ink-2: #1b3441;
+  --muted: #5d7380;
+  --line: #dbe4e8;
+  --bg: #f4f7f8;
+  --card: #ffffff;
+  --accent: #e08a00;
+  --accent-soft: #fff3dc;
+  --ok: #1f8a54;
+  --warn: #b97700;
+  --bad: #c0392b;
+  --radius: 10px;
+  color-scheme: light;
+  font: 13px/1.45 "Segoe UI", system-ui, -apple-system, sans-serif;
+  color: var(--ink);
+  background: var(--bg);
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+h2 { font-size: 14px; margin: 14px 0 8px; }
+h3 { font-size: 13px; margin: 10px 0 6px; color: var(--ink-2); }
+p { margin: 4px 0; }
+.muted { color: var(--muted); }
+.small { font-size: 12px; }
+.ok { color: var(--ok); } .warn { color: var(--warn); } .bad { color: var(--bad); }
+.mono { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-variant-numeric: tabular-nums; }
+
+.clockbar { position: sticky; top: 0; z-index: 5; background: var(--ink); color: #e8eef2; padding: 10px 12px 8px; }
+.clockbar .time { font: 700 26px/1.1 ui-monospace, Consolas, monospace; font-variant-numeric: tabular-nums; }
+.clockbar .meta { font-size: 11.5px; color: #a9bcc6; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 2px; }
+.clockbar button { margin-left: auto; }
+
+.tabs { display: flex; background: var(--ink-2); }
+.tabs button { all: unset; flex: 1; text-align: center; padding: 8px 0; color: #b9cad3; cursor: pointer; font-weight: 600; }
+.tabs button[aria-selected="true"] { color: #fff; box-shadow: inset 0 -3px 0 var(--accent); }
+.page { padding: 10px 12px 40px; }
+
+.card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px; margin-bottom: 8px; }
+.card.highlight { border-color: var(--accent); background: var(--accent-soft); }
+.row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.row > .grow { flex: 1; min-width: 0; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
+label.field { display: flex; flex-direction: column; gap: 2px; font-size: 11.5px; color: var(--muted); }
+input, select { font: inherit; color: var(--ink); padding: 5px 7px; border: 1px solid var(--line); border-radius: 7px; background: #fff; width: 100%; min-width: 0; }
+input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+input[type="checkbox"] { width: auto; }
+button { font: inherit; cursor: pointer; border-radius: 7px; border: 1px solid var(--line); background: #fff; color: var(--ink); padding: 5px 10px; }
+button:hover { border-color: var(--muted); }
+button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+button.primary:hover { filter: brightness(1.05); }
+button.ghost { border-color: transparent; background: transparent; color: var(--muted); padding: 3px 6px; }
+button.ghost:hover { color: var(--bad); }
+.chips { display: flex; gap: 4px; flex-wrap: wrap; }
+.chip { font-size: 11.5px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line); background: #fff; cursor: pointer; }
+.chip:hover { border-color: var(--accent); }
+.badge { font-size: 11px; padding: 1px 6px; border-radius: 999px; background: #eef3f5; color: var(--ink-2); white-space: nowrap; }
+.big-number { font: 700 20px ui-monospace, Consolas, monospace; font-variant-numeric: tabular-nums; }
+.countdown { font: 600 13px ui-monospace, Consolas, monospace; font-variant-numeric: tabular-nums; }
+table { width: 100%; border-collapse: collapse; font-size: 12px; }
+td, th { padding: 3px 4px; text-align: left; border-bottom: 1px solid var(--line); }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+.notice { padding: 8px 10px; border-radius: 8px; background: #eef3f5; font-size: 12px; margin-bottom: 8px; }
+.notice.warn { background: #fff4e0; color: #7a4f00; }
+.notice.bad { background: #fdecea; color: #8e2a20; }
+details > summary { cursor: pointer; color: var(--ink-2); font-weight: 600; margin: 6px 0; }
+.empty { text-align: center; color: var(--muted); padding: 18px 8px; }
