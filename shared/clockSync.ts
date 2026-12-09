@@ -1,46 +1,15 @@
 // Clock sync (spec §6 F1). At most 6 requests to the time source + 1 HEAD to shopee.vn per sync.
 // Requests carry no user data and no credentials.
 
-import { estimateOffset, estimatesAgree, offsetFromDateHeader, parseAkamaiMs, type ClockSample } from '@/core/clock';
+import { estimatesAgree } from '@/core/clock';
 import { clockItem, type ClockState } from './storage';
+import { akamaiEstimate, dateHeaderEstimate } from './timeSource';
 
-const TIME_SOURCE = 'https://time.akamai.com/?ms';
 const SHOPEE_ORIGIN = 'https://shopee.vn/';
-const SAMPLES = 6;
-
-async function sampleAkamai(): Promise<ClockSample | undefined> {
-  const sentAt = Date.now();
-  try {
-    const res = await fetch(TIME_SOURCE, { cache: 'no-store', credentials: 'omit' });
-    const body = await res.text();
-    const receivedAt = Date.now();
-    const serverTime = parseAkamaiMs(body);
-    return serverTime === undefined ? undefined : { sentAt, receivedAt, serverTime };
-  } catch {
-    return undefined;
-  }
-}
-
-async function shopeeDateEstimate() {
-  const sentAt = Date.now();
-  try {
-    const res = await fetch(SHOPEE_ORIGIN, { method: 'HEAD', cache: 'no-store', credentials: 'omit' });
-    const receivedAt = Date.now();
-    const date = res.headers.get('date');
-    return date ? offsetFromDateHeader(date, sentAt, receivedAt) : undefined;
-  } catch {
-    return undefined;
-  }
-}
 
 export async function syncClock(): Promise<ClockState> {
-  const samples: ClockSample[] = [];
-  for (let i = 0; i < SAMPLES; i++) {
-    const s = await sampleAkamai();
-    if (s) samples.push(s);
-  }
-  const precise = estimateOffset(samples, 1);
-  const shopee = await shopeeDateEstimate();
+  const precise = await akamaiEstimate();
+  const shopee = await dateHeaderEstimate(SHOPEE_ORIGIN);
   const syncedAt = Date.now();
 
   let state: ClockState;

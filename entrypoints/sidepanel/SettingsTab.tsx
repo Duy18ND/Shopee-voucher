@@ -100,7 +100,7 @@ export function SettingsTab() {
 
       <h2>Luật áp mã của Shopee</h2>
       <div className="notice warn">
-        ⚠️ Các luật dưới đây <b>chưa được xác minh</b>. Hãy thử trên trang thanh toán thật (xem docs/verification.md) rồi chỉnh cho khớp.
+        ⚠️ Các luật dưới đây <b>chưa được xác minh</b>. Hãy thử trực tiếp trên trang thanh toán thật của Shopee rồi chỉnh cho khớp.
       </div>
       <div className="card">
         <label className="row">

@@ -7,6 +7,14 @@
  */
 export type VoucherType = 'SHOP' | 'SHOPEE' | 'FREESHIP' | 'PAYMENT';
 
+/** Display names, in the order used by voucher-type pickers. */
+export const VOUCHER_TYPE_LABEL: Record<VoucherType, string> = {
+  SHOP: 'Mã shop',
+  SHOPEE: 'Mã Shopee',
+  FREESHIP: 'Freeship',
+  PAYMENT: 'Ưu đãi thanh toán',
+};
+
 export type Discount =
   | { kind: 'AMOUNT'; value: number }
   | { kind: 'PERCENT'; pct: number; cap?: number };

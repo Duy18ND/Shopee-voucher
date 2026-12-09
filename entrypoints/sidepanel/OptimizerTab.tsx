@@ -2,17 +2,10 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { APPENDIX_A, APPENDIX_A_WISHLIST } from '@/core/examples';
 import { formatPct, formatVnd } from '@/core/money';
 import { TIER_META, type Analysis } from '@/core/rating';
-import type { AppliedVoucher, CartItem, Plan, Shop, Voucher, VoucherType } from '@/core/types';
+import { VOUCHER_TYPE_LABEL, type AppliedVoucher, type CartItem, type Plan, type Shop, type Voucher, type VoucherType } from '@/core/types';
 import { newId, useStorageItem } from '@/shared/hooks';
 import { EMPTY_DRAFT, draftItem, optimizerBase, settingsItem, withDefaults, type OptimizerDraft } from '@/shared/storage';
 import { useCompute, type ComputeTask } from './compute';
-
-const TYPE_LABEL: Record<VoucherType, string> = {
-  SHOP: 'Mã shop',
-  SHOPEE: 'Mã Shopee',
-  FREESHIP: 'Freeship',
-  PAYMENT: 'Ưu đãi thanh toán',
-};
 
 const splitList = (text: string) =>
   text
@@ -279,9 +272,9 @@ function VouchersEditor({ vouchers, shops, onChange }: { vouchers: Voucher[]; sh
                   });
                 }}
               >
-                {(Object.keys(TYPE_LABEL) as VoucherType[]).map((t) => (
+                {(Object.keys(VOUCHER_TYPE_LABEL) as VoucherType[]).map((t) => (
                   <option key={t} value={t}>
-                    {TYPE_LABEL[t]}
+                    {VOUCHER_TYPE_LABEL[t]}
                   </option>
                 ))}
               </select>

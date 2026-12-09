@@ -5,16 +5,9 @@ import { useMemo, useState } from 'react';
 import type { PhoneBundle } from '@/core/bundle';
 import { formatVnd } from '@/core/money';
 import { DEFAULT_THRESHOLDS, TIER_META, type Analysis } from '@/core/rating';
-import type { AppliedVoucher, OptimizerInput, Plan, Shop, Voucher, VoucherType } from '@/core/types';
+import { VOUCHER_TYPE_LABEL, type AppliedVoucher, type OptimizerInput, type Plan, type Shop, type Voucher, type VoucherType } from '@/core/types';
 import { useCompute, type ComputeTask } from '@/entrypoints/sidepanel/compute';
 import { KEYS, useStored, type ExtraVouchers, type Selection } from './store';
-
-const TYPE_LABEL: Record<VoucherType, string> = {
-  SHOPEE: 'Mã Shopee',
-  SHOP: 'Mã shop',
-  FREESHIP: 'Freeship',
-  PAYMENT: 'Thanh toán',
-};
 
 const NO_SELECTION: Selection = { offItems: [], offVouchers: [] };
 
@@ -112,7 +105,7 @@ export function PhoneOptimizer({ bundle }: { bundle: PhoneBundle | null }) {
             <label key={v.id} className="check-row">
               <input type="checkbox" checked={!sel.offVouchers.includes(v.id)} onChange={() => toggle('offVouchers', v.id)} />
               <span className="grow">
-                <span className="badge">{TYPE_LABEL[v.type]}</span> {v.name}
+                <span className="badge">{VOUCHER_TYPE_LABEL[v.type]}</span> {v.name}
                 {v.type === 'SHOP' && v.shopId && <span className="muted small"> · {shopName(v.shopId)}</span>}
                 <div className="muted small">{describe(v)}</div>
               </span>
@@ -226,7 +219,7 @@ function AddVoucher({ shops, onAdd }: { shops: Shop[]; onAdd: (v: Voucher) => vo
     const capValue = parseK(cap);
     onAdd({
       id: `phone-${Date.now().toString(36)}`,
-      name: name.trim() || `${TYPE_LABEL[type]} vừa săn`,
+      name: name.trim() || `${VOUCHER_TYPE_LABEL[type]} vừa săn`,
       type,
       shopId: type === 'SHOP' ? shopId : undefined,
       discount: kind === 'AMOUNT' ? { kind: 'AMOUNT', value: amount } : { kind: 'PERCENT', pct: amount, cap: capValue || undefined },
@@ -240,9 +233,9 @@ function AddVoucher({ shops, onAdd }: { shops: Shop[]; onAdd: (v: Voucher) => vo
       <input placeholder="Tên mã (vd. Giảm 50k 12.12)" value={name} onChange={(e) => setName(e.target.value)} />
       <div className="grid2">
         <select value={type} onChange={(e) => setType(e.target.value as VoucherType)} aria-label="Loại mã">
-          {(Object.keys(TYPE_LABEL) as VoucherType[]).map((t) => (
+          {(Object.keys(VOUCHER_TYPE_LABEL) as VoucherType[]).map((t) => (
             <option key={t} value={t}>
-              {TYPE_LABEL[t]}
+              {VOUCHER_TYPE_LABEL[t]}
             </option>
           ))}
         </select>
