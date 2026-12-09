@@ -12,8 +12,14 @@ import {
   type HuntResult,
   type RaceType,
 } from '@/core/hunt';
+import { browser } from 'wxt/browser';
+import { KIND_LABEL, difficultyOf, type HuntKind } from '@/core/stats';
 import { newId, useServerNow, useStorageItem } from '@/shared/hooks';
 import { huntsItem, updateHunt } from '@/shared/storage';
+import { StatsPanel } from './StatsPanel';
+
+const STAR = (n: number) => '★'.repeat(n) + '☆'.repeat(5 - n);
+export const openTrainer = () => void browser.tabs.create({ url: browser.runtime.getURL('/trainer.html') });
 
 const QUICK_SLOTS: [number, number][] = [
   [0, 0],
@@ -90,7 +96,11 @@ export function HuntsTab() {
         {stats.missed ? ` · bỏ lỡ ${stats.missed}` : ''}
         {stats.avgClickOffsetMs !== undefined &&
           ` · bạn bấm trung bình ${stats.avgClickOffsetMs >= 0 ? 'chậm' : 'sớm'} ${(Math.abs(stats.avgClickOffsetMs) / 1000).toFixed(3)} giây`}
+        <div style={{ marginTop: 6 }}>
+          <button onClick={openTrainer}>🎯 Tập phản xạ</button>
+        </div>
       </div>
+      <StatsPanel hunts={hunts} />
       {history.length === 0 ? (
         <div className="empty small">Kết quả các lượt săn sẽ hiện ở đây.</div>
       ) : (
@@ -178,7 +188,13 @@ function AddHuntForm({ hunts, now }: { hunts: Hunt[]; now: number }) {
   const [priority, setPriority] = useState<1 | 2 | 3>(1);
   const [raceType, setRaceType] = useState<RaceType>('A');
   const [appOnly, setAppOnly] = useState(false);
+  const [kind, setKind] = useState<HuntKind>('SHOPEE');
+  const [valueK, setValueK] = useState('');
   const [error, setError] = useState('');
+
+  const previewAt = fromInputs(date, time);
+  const parsedValueK = Number.parseFloat(valueK) || undefined;
+  const preview = Number.isFinite(previewAt) ? difficultyOf({ at: previewAt, raceType, kind, valueK: parsedValueK }, hunts) : undefined;
 
   const pick = (h: number, m: number) => {
     const at = nextOccurrence(h, m, now);
@@ -200,11 +216,14 @@ function AddHuntForm({ hunts, now }: { hunts: Hunt[]; now: number }) {
       priority,
       raceType,
       appOnly,
+      kind,
+      valueK: parsedValueK,
       createdAt: Date.now(),
     };
     await huntsItem.setValue([...hunts, hunt]);
     setName('');
     setUrl('');
+    setValueK('');
     setError('');
   };
 
@@ -260,6 +279,35 @@ function AddHuntForm({ hunts, now }: { hunts: Hunt[]; now: number }) {
           </select>
         </label>
       </div>
+      <div className="grid2" style={{ marginTop: 6 }}>
+        <label className="field">
+          Loại mã (để thống kê độ khó)
+          <select value={kind} onChange={(e) => setKind(e.target.value as HuntKind)}>
+            {(Object.keys(KIND_LABEL) as HuntKind[]).map((k) => (
+              <option key={k} value={k}>
+                {KIND_LABEL[k]}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="field">
+          Giảm tối đa (nghìn đ)
+          <input type="number" min={0} value={valueK} onChange={(e) => setValueK(e.target.value)} placeholder="100" />
+        </label>
+      </div>
+      {preview && (
+        <div className={`notice${preview.difficulty === 'HARD' ? ' warn' : ''}`} style={{ marginTop: 6 }}>
+          Loại mã này theo lịch sử của bạn:{' '}
+          {preview.stars ? (
+            <>
+              <b>{STAR(preview.stars)}</b> – lấy được {preview.won}/{preview.won + preview.lost} lần
+              {preview.difficulty === 'HARD' && '. Khó – cân nhắc khung giờ khác.'}
+            </>
+          ) : (
+            `mới săn ${preview.won + preview.lost} lần, chưa đủ để chấm độ khó.`
+          )}
+        </div>
+      )}
       <p className="muted small">
         🅰️ mã mở lúc giờ G, ai bấm Lưu trước thì có. 🅱️ mã lưu trước được nhưng giới hạn lượt dùng – đua lúc thanh toán.
       </p>

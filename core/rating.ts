@@ -1,7 +1,7 @@
 // Voucher rating (SHOPPIII_SPEC.md §8): true value, tiers, generic score, add-item suggestions.
 
 import { formatPct, formatVnd } from './money';
-import { bestTotal, matchesCategory, optimize, vouchersUsed } from './optimizer';
+import { bestTotal, matchesCategory, optimize, paymentAvailable, vouchersUsed } from './optimizer';
 import type { CartItem, OptimizerInput, OptimizerResult, Plan, Voucher } from './types';
 
 export type Tier = 'EXCELLENT' | 'GOOD' | 'NORMAL' | 'NOT_WORTH' | 'UNUSABLE';
@@ -66,9 +66,10 @@ export function genericScore(v: Voucher, t: RatingThresholds = DEFAULT_THRESHOLD
 }
 
 /** Could this voucher apply to anything in the cart at all (ignoring min spend)? */
-export function isApplicable(v: Voucher, items: CartItem[]): boolean {
+export function isApplicable(v: Voucher, items: CartItem[], paymentMethods?: string[]): boolean {
   const live = items.filter((i) => i.price > 0 && i.qty > 0);
   if (v.type === 'SHOP') return live.some((i) => i.shopId === v.shopId && matchesCategory(v, i));
+  if (v.type === 'PAYMENT' && !paymentAvailable(v, paymentMethods)) return false;
   return live.some((i) => matchesCategory(v, i));
 }
 
@@ -114,30 +115,52 @@ export function suggestAddItems(
     const result = optimize({ ...input, items: [...input.items, item] });
     const plan = result.plans[0];
     if (!plan) continue;
-    const effectiveCost = plan.total - currentBest;
+    const effectiveCost = plan.effective - currentBest;
     const ratio = effectiveCost / price;
     const unlocks = [...vouchersUsed(plan)].filter((id) => !usedNow.has(id));
-    if (ratio <= maxRatio && unlocks.length > 0) out.push({ item, newTotal: plan.total, effectiveCost, ratio, unlocks });
+    if (ratio <= maxRatio && unlocks.length > 0) out.push({ item, newTotal: plan.effective, effectiveCost, ratio, unlocks });
   }
   return out.sort((a, b) => a.ratio - b.ratio);
 }
 
-export function explainPlan(best: Plan, single: Plan | undefined, nameOf: (voucherId: string) => string): string[] {
+export function explainPlan(
+  best: Plan,
+  single: Plan | undefined,
+  nameOf: (voucherId: string) => string,
+  vouchers: Voucher[] = [],
+): string[] {
   const lines: string[] = [];
   if (best.checkouts.length === 1) {
     lines.push('Gộp 1 lần thanh toán là tốt nhất.');
   } else if (single) {
-    const diff = single.total - best.total;
+    const diff = single.effective - best.effective;
     if (diff > 0) lines.push(`Chia thành ${best.checkouts.length} lần thanh toán: rẻ hơn gộp 1 lần ${formatVnd(diff)}.`);
     const extra = [...vouchersUsed(best)].filter((id) => !vouchersUsed(single).has(id));
     if (extra.length) lines.push(`Nhờ chia đơn, dùng thêm được: ${extra.map(nameOf).join(', ')}.`);
   }
-  for (const c of best.checkouts) {
-    for (const applied of [c.platform, c.freeship, ...c.lines.map((l) => l.shopVoucher)]) {
+  best.checkouts.forEach((c, i) => {
+    const where = best.checkouts.length > 1 ? ` (lần ${i + 1})` : '';
+    if (c.paymentMethod) lines.push(`Thanh toán bằng ${c.paymentMethod}${where} để dùng ${nameOf(c.payment!.voucherId)}.`);
+    for (const line of c.lines) {
+      if (line.shopVoucher) continue;
+      const skipped = vouchers.find(
+        (v) => v.type === 'SHOP' && v.shopId === line.shopId && !v.categories?.length && v.minSpend <= line.gross,
+      );
+      if (skipped) {
+        lines.push(
+          `Cố ý không dùng ${nameOf(skipped.id)}${where}: giữ tiền hàng đủ ngưỡng cho mã Shopee / freeship / thanh toán thì lợi hơn.`,
+        );
+      }
+    }
+    for (const applied of [c.platform, c.freeship, c.payment, ...c.lines.map((l) => l.shopVoucher)]) {
       if (applied?.capped) {
         lines.push(`${nameOf(applied.voucherId)} đã chạm mức giảm tối đa – tiền hàng vượt quá không được giảm thêm.`);
       }
     }
+  });
+  if (best.coins > 0) lines.push(`Dùng ${formatVnd(best.coins)} Xu (tính như tiền mặt).`);
+  if (best.cashback > 0) {
+    lines.push(`Hoàn sau ${formatVnd(best.cashback)} Xu – không trừ vào số tiền phải trả, được tính bằng tiền khi so sánh phương án.`);
   }
   return lines;
 }
@@ -168,15 +191,15 @@ export function analyze(
 
   const used = vouchersUsed(best);
   const merchandise = input.items.reduce((s, i) => s + Math.max(0, i.price) * Math.max(0, i.qty), 0);
-  const suggestions = suggestAddItems(input, wishlist, best.total, used, addItemMaxRatio);
+  const suggestions = suggestAddItems(input, wishlist, best.effective, used, addItemMaxRatio);
 
   const ratings: VoucherRating[] = input.vouchers.map((v) => {
     const generic = genericScore(v, thresholds);
-    if (!isApplicable(v, input.items)) {
+    if (!isApplicable(v, input.items, input.paymentMethods)) {
       return { voucherId: v.id, tier: 'UNUSABLE', trueValue: 0, usedInBest: false, generic };
     }
-    const without = bestTotal({ ...input, vouchers: input.vouchers.filter((x) => x.id !== v.id) });
-    const trueValue = Math.max(0, without - best.total);
+    const without = used.has(v.id) ? bestTotal({ ...input, vouchers: input.vouchers.filter((x) => x.id !== v.id) }) : best.effective;
+    const trueValue = Math.max(0, without - best.effective);
     const rating: VoucherRating = {
       voucherId: v.id,
       tier: tierForSaving(trueValue, merchandise, thresholds),
@@ -189,7 +212,7 @@ export function analyze(
     return rating;
   });
 
-  return { result, best, ratings, suggestions, explanation: explainPlan(best, result.single, nameOf) };
+  return { result, best, ratings, suggestions, explanation: explainPlan(best, result.single, nameOf, input.vouchers) };
 }
 
 export type HuntAdvice = 'HUNT' | 'CONSIDER' | 'SKIP';

@@ -21,15 +21,15 @@ Nếu một task thất bại 2 lần ở model đề xuất → nâng một b�
 | T15 | Icon xếp hạng trên trang + bộ lọc Kho mã | Sonnet 5.5 · medium | T12, T14 |
 | T16 | Trang Chẩn đoán đầy đủ | Haiku 5.5 · medium | T10 |
 | T19 | Rà soát giai đoạn 2 | **Opus 5.5 · high** | T11–T16 |
-| T20 | Kế hoạch đêm sale + giữ ngân sách | Sonnet 5.5 · high | T13 |
-| T21 | Thống kê, độ khó, tổng kết sau sale | Sonnet 5.5 · medium | — |
-| T22 | Theo dõi giá + cảnh báo giá ảo | Sonnet 5.5 · high | T10 |
-| T23 | Trang tập phản xạ | Haiku 5.5 · medium | — |
+| T20 ✅ | Kế hoạch đêm sale + giữ ngân sách (thẻ trên trang giỏ: chờ T14) | Sonnet 5.5 · high | T13 |
+| T21 ✅ | Thống kê, độ khó, tổng kết sau sale | Sonnet 5.5 · medium | — |
+| T22 ✅ | Theo dõi giá + cảnh báo giá ảo (nhập tay; tự ghi: chờ T10) | Sonnet 5.5 · high | T10 |
+| T23 ✅ | Trang tập phản xạ | Haiku 5.5 · medium | — |
 | T24 | Chuẩn bị thanh toán cho mã 🅱️ | **Opus 5.5 · high** | T14 |
-| T25 | Mở rộng thuật toán: Xu, ưu đãi thanh toán, tách món | **Opus 5.5 · xhigh** (→ Fable 5.2 · high) | V2–V4 |
+| T25 ✅ | Mở rộng thuật toán: Xu, ưu đãi thanh toán (tách món: hoãn) | **Opus 5.5 · xhigh** (→ Fable 5.2 · high) | V2–V4 |
 | T29 | Rà soát giai đoạn 3 | **Opus 5.5 · high** | T20–T25 |
-| T30 | Thiết kế đồng bộ PC ↔ iPhone (chỉ thiết kế) | **Opus 5.5 · high** | — |
-| T31 | Web app iPhone (PWA) | Sonnet 5.5 · high | T30 được duyệt |
+| T30 ✅ | Thiết kế đồng bộ PC ↔ iPhone (đã duyệt: phương án (a), GitHub Pages) | **Opus 5.5 · high** | — |
+| T31 ✅ | Web app iPhone (PWA) – chờ bạn đưa lên GitHub Pages và thử V11–V13 trên iPhone | Sonnet 5.5 · high | T30 được duyệt |
 | R1 | Sửa lỗi (mẫu) | Sonnet 5.5 · medium | — |
 | R2 | Shopee đổi giao diện → sửa adapter | Sonnet 5.5 · high (→ Opus) | — |
 | R3 | Rà soát lớn trước đợt sale | Fable 5.2 · high (hoặc Opus 5.5 · high) | — |

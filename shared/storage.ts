@@ -2,8 +2,11 @@
 
 import { storage } from 'wxt/utils/storage';
 import type { Hunt } from '@/core/hunt';
+import type { TrainerAttempt } from '@/core/trainer';
+import type { SalePlanSpec } from '@/core/plan';
+import type { TrackedProduct } from '@/core/price';
 import { DEFAULT_THRESHOLDS, type RatingThresholds } from '@/core/rating';
-import { DEFAULT_RULES, type CartItem, type OptimizerRules, type Shop, type Voucher } from '@/core/types';
+import { DEFAULT_RULES, type CartItem, type OptimizerInput, type OptimizerRules, type Shop, type Voucher } from '@/core/types';
 
 export const SCHEMA_VERSION = 1;
 
@@ -43,9 +46,24 @@ export interface OptimizerDraft {
   items: CartItem[];
   vouchers: Voucher[];
   wishlist: CartItem[];
+  /** Payment methods the user has; empty/undefined = treat every payment promo as usable. */
+  paymentMethods?: string[];
+  /** Shopee Xu balance to spend. */
+  coins?: number;
 }
 
 export const EMPTY_DRAFT: OptimizerDraft = { shops: [], items: [], vouchers: [], wishlist: [] };
+
+/** Optimizer input from the draft, without the item list (cart or plan items are added by the caller). */
+export function optimizerBase(draft: OptimizerDraft, rules: OptimizerRules): Omit<OptimizerInput, 'items'> {
+  return {
+    shops: draft.shops,
+    vouchers: draft.vouchers,
+    rules,
+    paymentMethods: draft.paymentMethods?.length ? draft.paymentMethods : undefined,
+    coins: draft.coins ?? 0,
+  };
+}
 
 export const huntsItem = storage.defineItem<Hunt[]>('local:hunts', { fallback: [], version: SCHEMA_VERSION });
 export const clockItem = storage.defineItem<ClockState | null>('local:clock', { fallback: null });
@@ -57,6 +75,10 @@ export const draftItem = storage.defineItem<OptimizerDraft>('local:optimizerDraf
   fallback: EMPTY_DRAFT,
   version: SCHEMA_VERSION,
 });
+export const planItem = storage.defineItem<SalePlanSpec | null>('local:salePlan', { fallback: null });
+/** Tracked products with manually recorded prices (passive page capture comes with the adapter, then IndexedDB). */
+export const pricesItem = storage.defineItem<TrackedProduct[]>('local:prices', { fallback: [] });
+export const trainerItem = storage.defineItem<TrainerAttempt[]>('local:trainer', { fallback: [] });
 export const overlayPosItem = storage.defineItem<{ x: number; y: number } | null>('local:overlayPos', {
   fallback: null,
 });
@@ -83,6 +105,8 @@ export interface Backup {
   hunts: Hunt[];
   settings: Settings;
   draft: OptimizerDraft;
+  plan?: SalePlanSpec | null;
+  prices?: TrackedProduct[];
 }
 
 export async function exportBackup(): Promise<Backup> {
@@ -93,6 +117,8 @@ export async function exportBackup(): Promise<Backup> {
     hunts: await huntsItem.getValue(),
     settings: withDefaults(await settingsItem.getValue()),
     draft: await draftItem.getValue(),
+    plan: await planItem.getValue(),
+    prices: await pricesItem.getValue(),
   };
 }
 
@@ -103,4 +129,8 @@ export async function importBackup(raw: unknown): Promise<void> {
   if (Array.isArray(b.hunts)) await huntsItem.setValue(b.hunts);
   if (b.settings) await settingsItem.setValue(withDefaults(b.settings));
   if (b.draft) await draftItem.setValue({ ...EMPTY_DRAFT, ...b.draft });
+  if (b.plan && typeof b.plan.at === 'number' && Array.isArray(b.plan.itemIds)) await planItem.setValue(b.plan);
+  if (Array.isArray(b.prices)) {
+    await pricesItem.setValue(b.prices.filter((p) => p && typeof p.id === 'string' && typeof p.name === 'string' && Array.isArray(p.points)));
+  }
 }

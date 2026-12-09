@@ -36,6 +36,42 @@ describe('rating (Appendix A)', () => {
   });
 });
 
+describe('rating with T25 features', () => {
+  it('explains a deliberately skipped shop voucher, payment method and coins', () => {
+    const a = analyze(
+      {
+        shops: [{ id: 'A', name: 'A', shippingFee: 0 }],
+        items: [{ id: 'x', name: 'x', shopId: 'A', price: 310_000, qty: 1 }],
+        vouchers: [
+          { id: 'sv', name: 'Mã shop 20k', type: 'SHOP', shopId: 'A', discount: { kind: 'AMOUNT', value: 20_000 }, minSpend: 0 },
+          { id: 'pv', name: 'Shopee 40k', type: 'SHOPEE', discount: { kind: 'AMOUNT', value: 40_000 }, minSpend: 300_000 },
+          { id: 'q', name: 'Ví 10k', type: 'PAYMENT', paymentMethod: 'ShopeePay', discount: { kind: 'AMOUNT', value: 10_000 }, minSpend: 0 },
+        ],
+        paymentMethods: ['ShopeePay'],
+        coins: 5_000,
+      },
+      [],
+    );
+    expect(a.best!.total).toBe(255_000); // 310 − 40 − 10 − 5 xu
+    expect(a.explanation.some((l) => l.includes('Cố ý không dùng Mã shop 20k'))).toBe(true);
+    expect(a.explanation.some((l) => l.includes('Thanh toán bằng ShopeePay'))).toBe(true);
+    expect(a.explanation.some((l) => l.includes('Xu'))).toBe(true);
+    // Removing the unused shop voucher changes nothing; the payment promo is worth 10k.
+    expect(a.ratings.find((r) => r.voucherId === 'sv')!.trueValue).toBe(0);
+    expect(a.ratings.find((r) => r.voucherId === 'q')!.trueValue).toBe(10_000);
+  });
+
+  it('marks payment promos for methods the user lacks as unusable', () => {
+    const a = analyze({
+      shops: [{ id: 'A', name: 'A', shippingFee: 0 }],
+      items: [{ id: 'x', name: 'x', shopId: 'A', price: 100_000, qty: 1 }],
+      vouchers: [{ id: 'q', name: 'q', type: 'PAYMENT', paymentMethod: 'VPBank', discount: { kind: 'AMOUNT', value: 10_000 }, minSpend: 0 }],
+      paymentMethods: ['ShopeePay'],
+    });
+    expect(a.ratings[0]!.tier).toBe('UNUSABLE');
+  });
+});
+
 describe('tiers and advice', () => {
   it('takes the higher of amount / percentage tiers', () => {
     expect(tierForSaving(15_000, 100_000, DEFAULT_THRESHOLDS)).toBe('EXCELLENT'); // 15% ≥ 10%

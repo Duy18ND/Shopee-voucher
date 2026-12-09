@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Shoppiii – Tập phản xạ</title>
+  </head>
+  <body>
+    <main id="app">
+      <header class="clockbar">
+        <div class="small" style="color: #a9bcc6">Tập phản xạ · giờ server Shopee (ước tính) – trang luyện tập, không liên quan Shopee</div>
+        <div class="time" id="clock">--:--:--.---</div>
+        <div class="meta" id="sync"></div>
+      </header>
+      <section class="page trainer">
+        <div class="card">
+          <div class="row">
+            <label class="row"><input type="radio" name="mode" value="AUTO" checked /> Nút tự đổi lúc 0.000</label>
+            <label class="row"><input type="radio" name="mode" value="NEEDS_F5" /> Giả lập "phải bấm F5"</label>
+            <label class="row"><input type="checkbox" id="sound" checked /> Âm thanh</label>
+          </div>
+          <p class="small muted" id="hint">Bấm "Bắt đầu" – đồng hồ đếm 8 giây. Hãy bấm nút giả lúc đúng 0.000.</p>
+          <button class="primary" id="start">Bắt đầu</button>
+        </div>
+
+        <div class="card stage">
+          <div class="countdown-big" id="count">–</div>
+          <div class="fake-voucher">
+            <b>Giảm 100k – Đơn từ 500k</b>
+            <button id="fake" class="fake-btn" disabled>Sắp mở</button>
+          </div>
+          <div class="result" id="result"></div>
+        </div>
+
+        <div class="card">
+          <h3 style="margin-top: 0">10 lần gần nhất</h3>
+          <div id="summary" class="small"></div>
+          <table><tbody id="history"></tbody></table>
+          <button id="clear" style="margin-top: 6px">Xóa lịch sử luyện tập</button>
+        </div>
+      </section>
+    </main>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

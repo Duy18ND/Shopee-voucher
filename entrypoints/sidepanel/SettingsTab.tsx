@@ -119,6 +119,42 @@ export function SettingsTab() {
           <input type="checkbox" checked={r.freeshipMinAfterShopVoucher} onChange={(e) => setR({ freeshipMinAfterShopVoucher: e.target.checked })} />
           L10 – Đơn tối thiểu của mã freeship tính <b>sau</b> khi trừ mã shop
         </label>
+        <label className="row">
+          <input type="checkbox" checked={r.paymentAfterPlatformVoucher} onChange={(e) => setR({ paymentAfterPlatformVoucher: e.target.checked })} />
+          L11 – Ưu đãi thanh toán tính trên tiền hàng <b>sau</b> khi trừ cả mã Shopee (bỏ chọn: chỉ sau mã shop)
+        </label>
+        <div className="grid2" style={{ marginTop: 6 }}>
+          <label className="field">
+            L7 – Xu dùng tối đa (% mỗi đơn)
+            <input
+              type="number"
+              min={0}
+              max={100}
+              value={r.coinMaxPct}
+              onChange={(e) => setR({ coinMaxPct: Math.min(100, Math.max(0, +e.target.value)) })}
+            />
+          </label>
+          <label className="field">
+            L7 – Xu tối đa mỗi đơn (0 = không giới hạn)
+            <input
+              type="number"
+              min={0}
+              value={r.coinMaxPerCheckout}
+              onChange={(e) => setR({ coinMaxPerCheckout: Math.max(0, Math.floor(+e.target.value)) })}
+            />
+          </label>
+          <label className="field">
+            1 Xu hoàn lại đáng giá (đ, khi so sánh)
+            <input
+              type="number"
+              min={0}
+              max={1}
+              step={0.05}
+              value={r.xuFactor}
+              onChange={(e) => setR({ xuFactor: Math.min(1, Math.max(0, +e.target.value)) })}
+            />
+          </label>
+        </div>
         <label className="field" style={{ marginTop: 6, maxWidth: 220 }}>
           Số lần thanh toán tối đa được xét
           <input type="number" min={1} max={6} value={r.maxCheckouts} onChange={(e) => setR({ maxCheckouts: Math.max(1, +e.target.value) })} />

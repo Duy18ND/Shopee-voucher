@@ -1,0 +1,15 @@
+{
+  "name": "Shoppiii – Trợ lý săn mã",
+  "short_name": "Shoppiii",
+  "description": "Đồng hồ giờ server, lịch săn mã và tính lại mã trên điện thoại. Không tự bấm, không đăng nhập Shopee.",
+  "lang": "vi",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#10212b",
+  "theme_color": "#10212b",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

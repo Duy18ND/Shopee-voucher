@@ -1,4 +1,5 @@
-// Generates public/icon/{16,32,48,128}.png (stopwatch on a dark tile). No dependencies.
+// Generates public/icon/{16,32,48,128}.png (stopwatch on a dark tile) for the extension and opaque
+// pwa/public/icon-{180,192,512}.png for the iPhone web app (iOS fills transparency with black). No dependencies.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { deflateSync } from 'node:zlib';
 
@@ -26,8 +27,8 @@ const AMBER = [245, 184, 61];
 const WHITE = [240, 245, 247];
 
 /** Colour of a point in unit coordinates (0..1), or null for transparent. */
-function shade(x, y) {
-  const r = 0.2; // tile corner radius
+function shade(x, y, opaque = false) {
+  const r = opaque ? 0 : 0.2; // tile corner radius (iOS rounds home-screen icons itself)
   const cx = Math.min(Math.max(x, r), 1 - r);
   const cy = Math.min(Math.max(y, r), 1 - r);
   if ((x - cx) ** 2 + (y - cy) ** 2 > r * r) return null;
@@ -43,7 +44,7 @@ function shade(x, y) {
   return INK;
 }
 
-function png(size) {
+function png(size, opaque = false) {
   const ss = 4;
   const raw = Buffer.alloc(size * (size * 4 + 1));
   for (let y = 0; y < size; y++) {
@@ -52,7 +53,7 @@ function png(size) {
       let r = 0, g = 0, b = 0, a = 0;
       for (let sy = 0; sy < ss; sy++)
         for (let sx = 0; sx < ss; sx++) {
-          const c = shade((x + (sx + 0.5) / ss) / size, (y + (sy + 0.5) / ss) / size);
+          const c = shade((x + (sx + 0.5) / ss) / size, (y + (sy + 0.5) / ss) / size, opaque);
           if (c) { r += c[0]; g += c[1]; b += c[2]; a += 1; }
         }
       const o = y * (size * 4 + 1) + 1 + x * 4;
@@ -76,4 +77,6 @@ function png(size) {
 
 mkdirSync('public/icon', { recursive: true });
 for (const size of [16, 32, 48, 128]) writeFileSync(`public/icon/${size}.png`, png(size));
-console.log('icons written to public/icon/');
+mkdirSync('pwa/public', { recursive: true });
+for (const size of [180, 192, 512]) writeFileSync(`pwa/public/icon-${size}.png`, png(size, true));
+console.log('icons written to public/icon/ and pwa/public/');

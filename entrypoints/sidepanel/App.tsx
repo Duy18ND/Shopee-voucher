@@ -4,12 +4,16 @@ import { clockItem } from '@/shared/storage';
 import { ClockBar } from './ClockBar';
 import { HuntsTab } from './HuntsTab';
 import { OptimizerTab } from './OptimizerTab';
+import { PlanTab } from './PlanTab';
+import { PriceTab } from './PriceTab';
 import { SettingsTab } from './SettingsTab';
 
-type Tab = 'hunts' | 'optimizer' | 'settings';
+type Tab = 'hunts' | 'optimizer' | 'plan' | 'prices' | 'settings';
 const TABS: { id: Tab; label: string }[] = [
   { id: 'hunts', label: '⏱ Săn mã' },
   { id: 'optimizer', label: '🧮 Tính mã' },
+  { id: 'plan', label: '📋 Kế hoạch' },
+  { id: 'prices', label: '📈 Giá' },
   { id: 'settings', label: '⚙ Cài đặt' },
 ];
 
@@ -37,6 +41,8 @@ export function App() {
       <main className="page">
         {tab === 'hunts' && <HuntsTab />}
         {tab === 'optimizer' && <OptimizerTab />}
+        {tab === 'plan' && <PlanTab />}
+        {tab === 'prices' && <PriceTab />}
         {tab === 'settings' && <SettingsTab />}
       </main>
     </>

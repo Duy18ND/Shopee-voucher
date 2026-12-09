@@ -32,7 +32,7 @@ p { margin: 4px 0; }
 .clockbar button { margin-left: auto; }
 
 .tabs { display: flex; background: var(--ink-2); }
-.tabs button { all: unset; flex: 1; text-align: center; padding: 8px 0; color: #b9cad3; cursor: pointer; font-weight: 600; }
+.tabs button { all: unset; flex: 1; text-align: center; padding: 8px 0; color: #b9cad3; cursor: pointer; font-weight: 600; font-size: 12.5px; white-space: nowrap; }
 .tabs button[aria-selected="true"] { color: #fff; box-shadow: inset 0 -3px 0 var(--accent); }
 .page { padding: 10px 12px 40px; }
 
@@ -66,3 +66,9 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .notice.bad { background: #fdecea; color: #8e2a20; }
 details > summary { cursor: pointer; color: var(--ink-2); font-weight: 600; margin: 6px 0; }
 .empty { text-align: center; color: var(--muted); padding: 18px 8px; }
+
+@media print {
+  .clockbar, .tabs, .no-print { display: none !important; }
+  .page { padding: 0; }
+  .card { break-inside: avoid; }
+}

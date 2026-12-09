@@ -305,10 +305,11 @@ Rules live in a versioned config object, each with a verification status.
 | L4 | Platform voucher min spend is evaluated **after** shop vouchers | after | **unverified** |
 | L5 | Platform percentage discount is computed on the amount **after** shop vouchers | after | **unverified** |
 | L6 | Freeship discount ≤ shipping fee of that checkout | on | near-certain |
-| L7 | Coins usable up to X% of order value; 1 coin = 1đ | X configurable | **unverified** |
+| L7 | Coins usable up to X% of each checkout's payable amount (after all vouchers, incl. shipping), optional absolute cap per checkout; 1 coin = 1đ; coins allowed together with coin-cashback vouchers | X = 50%, no absolute cap | **unverified** |
 | L8 | Some vouchers exclude flash-sale / specific items | per voucher | per voucher |
 | L9 | Min spend comparison is `>=` | on | near-certain |
 | L10 | Freeship voucher min spend is evaluated after shop vouchers (and independent of the platform voucher) | after | **unverified** |
+| L11 | Payment-method promo: min spend and % base = merchandise after shop **and** platform vouchers (shipping excluded); one promo per checkout, tied to its payment method | after platform | **unverified** |
 
 ### 7.3 Algorithm
 1. **Filter** vouchers: expired, not yet valid (unless planning for that time), no eligible item,
@@ -321,7 +322,7 @@ Rules live in a versioned config object, each with a verification status.
    ```
    for K in 1..K_max            # K_max = usable platform vouchers + 1, cap 4
      for each partition of shop groups into K checkouts
-       per checkout: best shop voucher per shop (independent, cheap)
+       per checkout: every shop-voucher choice incl. none (a smaller shop discount can keep a threshold)
        assign platform + freeship vouchers to checkouts (each voucher at most once; brute force, K small)
        total = Σ(subtotal − shopV − platformV + shipping − freeship − coins)
        prune when lower bound ≥ current 3rd-best
@@ -508,6 +509,7 @@ Shopee's DOM changes often and class names are obfuscated. Rules:
 |---|---|---|
 | **0. Foundation** ✅ | git init, WXT + React + TS strict, ESLint (with §2 guard rules), Vitest, folder layout §9.2, storage with `schemaVersion`, bundle-scan guard test | `npm run verify` passes; extension loads unpacked |
 | **MVP-0** ✅ | F1 clock sync · F2 manual schedule · F3 hunt overlay **without** button highlighting (clock, phases, beeps, F5 hint, manual ✅/❌, passive click-offset) · T-5 notification · T-60 open page once · F7 optimizer with manual input + add-item suggestions · F8 true value + tiers + generic score · backup · diagnostics · popup | Unit + property tests and the E2E smoke (`npm run smoke`) pass |
+| **3a. Shopee-independent** ✅ | F11 stats/difficulty/summary (T21) · F13 reflex trainer (T23) | Unit tests + E2E (15 checks) pass |
 | **0.5 Feasibility spike** | Manual: V1, V6, V7, V8 (§14) on real Shopee pages; record in `docs/verification.md`. Decide whether DOM reading is viable before building adapters | Decision recorded |
 | **1. MVP** | F1 clock sync · F2 schedule (manual add) · F3 hunt mode (open page, highlight via basic adapter, countdown, beep, F5 prompt, result via manual ✅/❌ when not detected) · F4 pre-hunt checks · F7 optimizer with **manual** cart/voucher input · F8 generic score · popup countdown | A full hunt can be rehearsed on a daily 0h/12h drop; optimizer passes the scenario suite |
 | **2. Auto-read** | F5 Vault + collection + Go-to + Save-in-sequence · F6 wishlist + voucher map + guided search · F7 auto-read cart + reconciliation · F8 true value + badges + on-page icons · F14 diagnostics | Primary flow §5.1 ①–⑤ works end to end |
@@ -541,7 +543,8 @@ Run these manually before relying on the related logic; record results in `docs/
 | V1 | Does the voucher button switch to "Lưu" at T-0 without reload? | Open a voucher page 1 min before a daily drop; do not reload; observe | F3 F5-prompt behavior |
 | V2 | L4: platform min spend before or after shop voucher? | Build a cart just above/below the threshold after a shop voucher; see if Shopee accepts | F7 rules |
 | V3 | L5: platform % computed before or after shop voucher? | Compare Shopee's discount amount with both formulas | F7 rules |
-| V4 | L7: coin cap and value | Checkout page with coins toggled | F7 rules |
+| V4 | L7: coin cap and value; can coins be combined with a coin-cashback voucher? | Checkout page with coins toggled, with and without a cashback voucher | F7 rules |
+| V10 | L11: payment promo base after platform voucher? Shipping included? | Checkout with a bank/ShopeePay promo whose min spend sits between the totals before/after the platform voucher | F7 rules |
 | V5 | Can race-B vouchers be pre-selected at checkout before validity starts? | Try before 0h | F9 |
 | V6 | Which DOM signals indicate saved / out of stock / rate limited? | Capture scrubbed fixtures of each state | F3 result, F5 status |
 | V7 | Are voucher terms (value, min spend, button) present as readable DOM text (not images/canvas/iframes)? | DevTools on voucher page, shop page, cart, checkout | Whole Phase 2 adapter plan |
@@ -624,7 +627,7 @@ Use this example as the first optimizer and rating test case.
 
 ---
 
-## 17. Implementation status (MVP-0, 2026-12-08)
+## 17. Implementation status (MVP-0 + Phase 3 parts + iPhone PWA, 2026-12-09)
 
 | Area | Files | Notes |
 |---|---|---|
@@ -633,12 +636,25 @@ Use this example as the first optimizer and rating test case.
 | Overlay | `entrypoints/shopee.content.ts`, `overlay/` | Shown T-2 min … T+5 min; never touches Shopee elements |
 | UI | `entrypoints/sidepanel/` (Săn mã · Tính mã · Cài đặt), `entrypoints/popup/` | Money inputs in thousands of đồng |
 | Storage | `shared/storage.ts` | `schemaVersion` 1, JSON backup/restore |
-| Guards | `eslint.config.js`, `tests/guard.test.ts` | Lint bans + scan of built bundles + permission allow-list |
-| Tests | `tests/*.test.ts` (31), `scripts/smoke-e2e.mjs` (13 checks) | Optimizer cross-checked against a naive brute force on 400 random carts; E2E runs on mock pages |
+| Guards | `eslint.config.js`, `tests/guard.test.ts` | Lint bans + scan of built bundles + permission allow-list; PWA build: no cookies / eval / simulated input, only remote host is time.akamai.com, only bundled scripts |
+| Tests | `tests/*.test.ts` (89), `scripts/smoke-e2e.mjs` (23 checks) | Optimizer cross-checked against an independent naive brute force on 500 random carts (random rules L4/L5/L10/L11/L7, coins, cashback, payment methods); E2E runs on mock pages |
+
+| Fixture scrubber (T02 tooling) | `scripts/scrub-fixture.mjs`, `tests/scrub.test.ts`, `tests/fixtures/README.md` | linkedom-based; placeholders + suspicious-spot report. Waiting for raw pages in `tests/fixtures/raw/` (git-ignored) |
+
+| Stats & difficulty (T21) | `core/stats.ts`, `entrypoints/sidepanel/StatsPanel.tsx`, hunt form fields `kind`/`valueK` | Class = kind × value bucket (<20k, 20–50k, ≥50k) × slot × race type; ★ from success rate after ≥3 won+lost; tips; summary by range (24h/7d/30d/all). Savings shown are face value only (true savings need T14) |
+| Optimizer v2 (T25) | `core/optimizer.ts`, `entrypoints/sidepanel/compute.ts`, `compute.worker.ts` | Shop-voucher choice now includes "none" (fixes a real bug: the best shop voucher can push a checkout under a platform threshold); Xu (L7), coin cashback (`xuFactor`, floored per checkout), payment promos (L11, user's methods). Exact: per-checkout Pareto entries + best-first partition search with conflict-aware bounds; checkouts that use no shared voucher are merged (provably never worse unless an absolute coin cap is set). 8 shops / 12 vouchers: 2,795 partitions, ~0.4–1 s (noisy machine) → runs in a Web Worker, debounced, stale runs terminated |
+| Sale plan + budget guard (T20) | `core/plan.ts`, `entrypoints/sidepanel/PlanTab.tsx`, `local:salePlan` | Tab 📋 Kế hoạch: sale time, budget, items picked from cart + wishlist; hunts in the window rated by face-value tier × difficulty (§8.5), max 2 per minute; timeline T-10/T-5 checks → hunts → one order per checkout 2 min after the opening hunts; print / copy as text. Budget guard runs in the side panel against the Tính mã cart (shows the real extra cost of "add to reach a threshold" items); the on-cart-page card waits for the cart reader (T14) |
+| Price tracking (T22, manual part) | `core/price.ts`, `entrypoints/sidepanel/PriceTab.tsx`, `local:prices` | Tab 📈 Giá: manual price log, SVG chart, target alert, fake-discount detector (normal = median 14–74 days back; raised ≥ 10% within 14 days; "sale" price not ≥ 3% below normal), Nên mua / Nên chờ with expected voucher and next sale from the plan. Passive capture on product pages + IndexedDB wait for the adapter (T10) |
+| Reflex trainer (T23) | `core/trainer.ts`, `entrypoints/trainer/` | Own extension page; AUTO and "needs F5" modes (F5 key captured on our page only); last 50 attempts in `local:trainer` |
+| PC → iPhone hand-off (T30 option (a)) | `core/bundle.ts`, `core/ics.ts`, `entrypoints/sidepanel/PhoneHandoff.tsx` | Bundle v1 = sale name/time, hunts (HUNT/OPTIONAL), timeline, optional draft (items in the plan, shops, vouchers, wallet, rules); JSON → deflate-raw → base64url, split into ≤ 700-char QR parts `SHP1:<id>:<i>/<n>:<data>` shown in rotation; also a .json file and an .ics file (alarms T-5 / T-1 per hunt, at the time for checks and orders). Import re-validates everything: non-Shopee URLs, malformed items/vouchers and unknown rule keys are dropped |
+| iPhone PWA (T31) | `pwa/` (Vite + React, `npm run build:pwa` → `pwa/dist`, host: GitHub Pages by the owner) | Installable (manifest, icons, network-first service worker for same-origin GETs only). Clock: 6 Akamai samples (CORS allowed, V11) → fallback Date header of its own host. Tabs ⏱ Săn (big countdown with phases, beeps T-60/T-3…T-0 after "Bật âm báo", Screen Wake Lock, ✅/❌ results in localStorage, hunt list, timeline, 📅 Thêm vào Lịch) · 🧮 Tính mã (plan items/vouchers toggles, add a won voucher, reuses the side panel's worker + `analyze`) · 📥 Nhận (camera scan with bundled jsQR, .json file, pasted text). No data leaves the phone; no Shopee requests |
+
+Pending owner input: T01 (results of V1–V13 in `docs/verification.md`; V12/V13 need the owner's iPhone), T02 (saved Shopee pages), deploying `pwa/dist` to GitHub Pages (README §3).
 
 Known gaps / deviations from earlier phases:
 - No DOM adapter yet: no button highlighting, no auto result detection, no Vault/wishlist capture (Phase 2, pending V7).
 - F4 pre-hunt checks are reduced to clock health + a checklist text (login/network checks need the adapter).
 - A hunt whose T-0 passed while the browser was closed is listed under "Chưa ghi kết quả" (not auto-marked MISSED).
-- Coins (Xu), coin cashback and payment-method promos are not modeled yet (L7, D8).
-- Item-level splitting inside one shop is not searched (shop is the partition unit).
+- Item-level splitting inside one shop is not searched (shop is the partition unit; T25 item 3 deferred: needs "keep together" groups from the cart reader and multiplies the search).
+- Top-3 plans often tie on total when some shops can sit in any checkout; plans #2/#3 may then differ only by where such a shop goes.
+- PWA: hunt results recorded on the phone do not flow back to the PC (manual in v1, design-sync §5 item 4); no reminder while the PWA is closed other than the calendar alarms (iOS limit). Camera scanning is covered by the smoke test only up to decoding the PC's QR pixels; the iPhone camera itself is V12.

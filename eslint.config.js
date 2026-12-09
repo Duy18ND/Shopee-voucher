@@ -8,7 +8,7 @@ import reactHooks from 'eslint-plugin-react-hooks';
 const guardMessage = 'Forbidden by SHOPPIII_SPEC.md §2: the extension never acts on Shopee for the user.';
 
 export default tseslint.config(
-  { ignores: ['.output/**', '.wxt/**', 'node_modules/**', 'dist/**'] },
+  { ignores: ['.output/**', '.wxt/**', 'node_modules/**', 'dist/**', 'pwa/dist/**'] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {
@@ -40,5 +40,10 @@ export default tseslint.config(
     files: ['scripts/smoke-e2e.mjs'],
     languageOptions: { globals: { chrome: 'readonly' } },
     rules: { 'no-restricted-syntax': 'off' },
+  },
+  {
+    // The PWA's service worker runs in a ServiceWorkerGlobalScope.
+    files: ['pwa/public/sw.js'],
+    languageOptions: { globals: { ...globals.serviceworker } },
   },
 );

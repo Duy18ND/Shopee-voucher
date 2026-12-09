@@ -1,15 +1,27 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { APPENDIX_A, APPENDIX_A_WISHLIST } from '@/core/examples';
 import { formatPct, formatVnd } from '@/core/money';
-import { TIER_META, analyze, type Analysis } from '@/core/rating';
-import type { CartItem, Plan, Shop, Voucher, VoucherType } from '@/core/types';
+import { TIER_META, type Analysis } from '@/core/rating';
+import type { AppliedVoucher, CartItem, Plan, Shop, Voucher, VoucherType } from '@/core/types';
 import { newId, useStorageItem } from '@/shared/hooks';
-import { EMPTY_DRAFT, draftItem, settingsItem, withDefaults, type OptimizerDraft } from '@/shared/storage';
+import { EMPTY_DRAFT, draftItem, optimizerBase, settingsItem, withDefaults, type OptimizerDraft } from '@/shared/storage';
+import { useCompute, type ComputeTask } from './compute';
 
-const TYPE_LABEL: Record<VoucherType, string> = { SHOP: 'Mã shop', SHOPEE: 'Mã Shopee', FREESHIP: 'Freeship' };
+const TYPE_LABEL: Record<VoucherType, string> = {
+  SHOP: 'Mã shop',
+  SHOPEE: 'Mã Shopee',
+  FREESHIP: 'Freeship',
+  PAYMENT: 'Ưu đãi thanh toán',
+};
+
+const splitList = (text: string) =>
+  text
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
 
 /** Money input in thousands of đồng ("320" = 320.000đ). */
-function MoneyK({ value, onChange, placeholder }: { value: number; onChange: (v: number) => void; placeholder?: string }) {
+export function MoneyK({ value, onChange, placeholder }: { value: number; onChange: (v: number) => void; placeholder?: string }) {
   return (
     <input
       type="number"
@@ -25,7 +37,9 @@ function MoneyK({ value, onChange, placeholder }: { value: number; onChange: (v:
 
 export function OptimizerTab() {
   const stored = useStorageItem(draftItem);
-  const settings = withDefaults(useStorageItem(settingsItem));
+  const storedSettings = useStorageItem(settingsItem);
+  // Memoised: withDefaults() builds new objects, which would restart the analysis on every render.
+  const settings = useMemo(() => withDefaults(storedSettings), [storedSettings]);
   const [draft, setDraft] = useState<OptimizerDraft | undefined>();
   const saveTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
@@ -39,15 +53,17 @@ export function OptimizerTab() {
     saveTimer.current = setTimeout(() => void draftItem.setValue(next), 300);
   };
 
-  const analysis = useMemo<Analysis | undefined>(() => {
+  const task = useMemo<ComputeTask | undefined>(() => {
     if (!draft || draft.items.length === 0) return undefined;
-    return analyze(
-      { shops: draft.shops, items: draft.items, vouchers: draft.vouchers, rules: settings.rules },
-      draft.wishlist,
-      settings.thresholds,
-      settings.addItemMaxRatio,
-    );
+    return {
+      task: 'analyze',
+      input: { ...optimizerBase(draft, settings.rules), items: draft.items },
+      wishlist: draft.wishlist,
+      thresholds: settings.thresholds,
+      addItemMaxRatio: settings.addItemMaxRatio,
+    };
   }, [draft, settings.rules, settings.thresholds, settings.addItemMaxRatio]);
+  const { result: analysis, pending, error } = useCompute<Analysis>(task);
 
   if (!draft) return <div className="empty">Đang tải…</div>;
 
@@ -66,7 +82,13 @@ export function OptimizerTab() {
         <button onClick={() => confirm('Xóa toàn bộ giỏ hàng và mã đã nhập?') && update(EMPTY_DRAFT)}>Xóa hết</button>
       </div>
 
-      {analysis && <Results analysis={analysis} shopName={shopName} voucherName={voucherName} draft={draft} />}
+      {pending && <p className="small muted">⏳ Đang tính phương án…</p>}
+      {error && <div className="notice">Lỗi khi tính: {error}</div>}
+      {analysis && draft.items.length > 0 && (
+        <div style={{ opacity: pending ? 0.6 : 1 }}>
+          <Results analysis={analysis} shopName={shopName} voucherName={voucherName} draft={draft} />
+        </div>
+      )}
 
       <ShopsEditor shops={draft.shops} onChange={(s) => patch('shops', s)} />
       <ItemsEditor
@@ -77,6 +99,7 @@ export function OptimizerTab() {
         addLabel="+ Món"
       />
       <VouchersEditor vouchers={draft.vouchers} shops={draft.shops} onChange={(v) => patch('vouchers', v)} />
+      <WalletEditor draft={draft} onChange={update} />
       <ItemsEditor
         title="Danh sách muốn mua (để gợi ý thêm món)"
         items={draft.wishlist}
@@ -85,6 +108,39 @@ export function OptimizerTab() {
         addLabel="+ Món muốn mua"
         hint="Chỉ món bạn thật sự định mua. Shoppiii chỉ gợi ý thêm món khi nó làm giảm giá thực tế của chính món đó."
       />
+    </>
+  );
+}
+
+function WalletEditor({ draft, onChange }: { draft: OptimizerDraft; onChange: (d: OptimizerDraft) => void }) {
+  return (
+    <>
+      <h2>Ví & thanh toán</h2>
+      <div className="grid2">
+        <label className="field">
+          Shopee Xu muốn dùng
+          <input
+            type="number"
+            min={0}
+            value={draft.coins || ''}
+            placeholder="0"
+            onChange={(e) => onChange({ ...draft, coins: Math.max(0, Number.parseInt(e.target.value || '0', 10)) })}
+          />
+        </label>
+        <label className="field">
+          Phương thức bạn có (cách nhau dấu phẩy)
+          <input
+            key={(draft.paymentMethods ?? []).join(',')}
+            defaultValue={(draft.paymentMethods ?? []).join(', ')}
+            placeholder="ShopeePay, VPBank…"
+            onBlur={(e) => onChange({ ...draft, paymentMethods: splitList(e.target.value) })}
+          />
+        </label>
+      </div>
+      <p className="muted small">
+        1 Xu = 1đ. Mức Xu tối đa mỗi đơn chỉnh trong Cài đặt (chưa xác minh). Để trống phương thức = coi như mọi ưu đãi thanh toán
+        đều dùng được.
+      </p>
     </>
   );
 }
@@ -214,7 +270,13 @@ function VouchersEditor({ vouchers, shops, onChange }: { vouchers: Voucher[]; sh
                 value={v.type}
                 onChange={(e) => {
                   const type = e.target.value as VoucherType;
-                  set(i, { type, shopId: type === 'SHOP' ? (v.shopId ?? shops[0]?.id) : undefined });
+                  set(i, {
+                    type,
+                    shopId: type === 'SHOP' ? (v.shopId ?? shops[0]?.id) : undefined,
+                    cashback: type === 'SHOP' || type === 'SHOPEE' ? v.cashback : undefined,
+                    paymentMethod: type === 'PAYMENT' ? v.paymentMethod : undefined,
+                    categories: type === 'PAYMENT' ? undefined : v.categories,
+                  });
                 }}
               >
                 {(Object.keys(TYPE_LABEL) as VoucherType[]).map((t) => (
@@ -295,21 +357,40 @@ function VouchersEditor({ vouchers, shops, onChange }: { vouchers: Voucher[]; sh
               Đơn tối thiểu (nghìn đ)
               <MoneyK value={v.minSpend} onChange={(minSpend) => set(i, { minSpend })} />
             </label>
-            <label className="field">
-              Chỉ ngành hàng (cách nhau dấu phẩy)
-              <input
-                key={`${v.id}-cat`}
-                defaultValue={v.categories?.join(', ') ?? ''}
-                placeholder="Để trống = mọi ngành"
-                onBlur={(e) => {
-                  const list = e.target.value
-                    .split(',')
-                    .map((s) => s.trim())
-                    .filter(Boolean);
-                  set(i, { categories: list.length ? list : undefined });
-                }}
-              />
-            </label>
+            {v.type === 'PAYMENT' ? (
+              <label className="field">
+                Chỉ khi thanh toán bằng
+                <input
+                  value={v.paymentMethod ?? ''}
+                  placeholder="ShopeePay"
+                  onChange={(e) => set(i, { paymentMethod: e.target.value || undefined })}
+                />
+              </label>
+            ) : (
+              <label className="field">
+                Chỉ ngành hàng (cách nhau dấu phẩy)
+                <input
+                  key={`${v.id}-cat`}
+                  defaultValue={v.categories?.join(', ') ?? ''}
+                  placeholder="Để trống = mọi ngành"
+                  onBlur={(e) => {
+                    const list = splitList(e.target.value);
+                    set(i, { categories: list.length ? list : undefined });
+                  }}
+                />
+              </label>
+            )}
+            {(v.type === 'SHOP' || v.type === 'SHOPEE') && (
+              <label className="row small" style={{ alignItems: 'center', gap: 6, alignSelf: 'end' }}>
+                <input
+                  type="checkbox"
+                  style={{ width: 'auto' }}
+                  checked={!!v.cashback}
+                  onChange={(e) => set(i, { cashback: e.target.checked || undefined })}
+                />
+                Hoàn xu (không trừ vào giá)
+              </label>
+            )}
           </div>
         </div>
       ))}
@@ -324,6 +405,30 @@ function VouchersEditor({ vouchers, shops, onChange }: { vouchers: Voucher[]; sh
         + Mã
       </button>
     </>
+  );
+}
+
+function VoucherRow({
+  applied,
+  voucherName,
+  suffix,
+}: {
+  applied: AppliedVoucher;
+  voucherName: (id: string) => string;
+  suffix?: string;
+}) {
+  const note = [applied.capped && 'chạm tối đa', applied.cashback && 'hoàn xu'].filter(Boolean).join(', ');
+  return (
+    <tr>
+      <td>
+        {voucherName(applied.voucherId)}
+        {note && ` (${note})`}
+        {suffix}
+      </td>
+      <td className={applied.cashback ? 'num muted' : 'num ok'}>
+        {applied.cashback ? `+${formatVnd(applied.amount)} Xu` : `−${formatVnd(applied.amount)}`}
+      </td>
+    </tr>
   );
 }
 
@@ -347,28 +452,27 @@ function PlanBreakdown({ plan, shopName, voucherName }: { plan: Plan; shopName: 
               {c.lines
                 .filter((l) => l.shopVoucher)
                 .map((l) => (
-                  <tr key={l.shopId}>
-                    <td>{voucherName(l.shopVoucher!.voucherId)}</td>
-                    <td className="num ok">−{formatVnd(l.shopVoucher!.amount)}</td>
-                  </tr>
+                  <VoucherRow key={l.shopId} applied={l.shopVoucher!} voucherName={voucherName} />
                 ))}
-              {c.platform && (
-                <tr>
-                  <td>
-                    {voucherName(c.platform.voucherId)}
-                    {c.platform.capped ? ' (chạm tối đa)' : ''}
-                  </td>
-                  <td className="num ok">−{formatVnd(c.platform.amount)}</td>
-                </tr>
-              )}
+              {c.platform && <VoucherRow applied={c.platform} voucherName={voucherName} />}
               <tr>
                 <td>Phí ship (ước tính)</td>
                 <td className="num">{formatVnd(c.shipping)}</td>
               </tr>
-              {c.freeship && (
+              {c.freeship && <VoucherRow applied={c.freeship} voucherName={voucherName} />}
+              {c.payment && (
+                <VoucherRow applied={c.payment} voucherName={voucherName} suffix={c.paymentMethod && ` (trả bằng ${c.paymentMethod})`} />
+              )}
+              {c.coins > 0 && (
                 <tr>
-                  <td>{voucherName(c.freeship.voucherId)}</td>
-                  <td className="num ok">−{formatVnd(c.freeship.amount)}</td>
+                  <td>Shopee Xu</td>
+                  <td className="num ok">−{formatVnd(c.coins)}</td>
+                </tr>
+              )}
+              {c.cashback > 0 && (
+                <tr>
+                  <td className="muted">Hoàn sau (Xu, không trừ vào số phải trả)</td>
+                  <td className="num muted">{formatVnd(c.cashback)}</td>
                 </tr>
               )}
             </tbody>
@@ -405,7 +509,15 @@ function Results({
             tiết kiệm {formatVnd(best.saving)} ({formatPct(result.baseline ? best.saving / result.baseline : 0)})
           </span>
         </div>
-        <div className="small muted">Không dùng mã: {formatVnd(result.baseline)}</div>
+        <div className="small muted">
+          {[
+            best.coins > 0 && `Số phải trả sau khi dùng ${formatVnd(best.coins)} Xu`,
+            best.cashback > 0 && `hoàn sau ${formatVnd(best.cashback)} Xu (tính như ${formatVnd(best.total - best.effective)})`,
+            `Không dùng mã: ${formatVnd(result.baseline)}`,
+          ]
+            .filter(Boolean)
+            .join(' · ')}
+        </div>
         <PlanBreakdown plan={best} shopName={shopName} voucherName={voucherName} />
         {explanation.length > 0 && (
           <ul className="small" style={{ paddingLeft: 18, marginBottom: 0 }}>
@@ -440,7 +552,12 @@ function Results({
               <PlanBreakdown plan={p} shopName={shopName} voucherName={voucherName} />
             </div>
           ))}
-          <p className="small muted">Đã xét {result.searched} cách chia đơn.</p>
+          <p className="small muted">
+            Đã xét {result.searched} cách chia đơn
+            {new Set(draft.items.map((i) => i.shopId)).size > 8 &&
+              ` (giỏ nhiều shop: chỉ xét tối đa ${result.maxCheckoutsUsed} lần thanh toán để tính kịp)`}
+            .
+          </p>
         </details>
       )}
 

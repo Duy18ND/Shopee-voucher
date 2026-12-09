@@ -15,6 +15,10 @@ export interface Hunt {
   /** Voucher only exists in the Shopee app → grab it on the phone; no page is opened. */
   appOnly: boolean;
   createdAt: number;
+  /** Voucher class for stats (spec F11). Optional: older hunts have none. */
+  kind?: 'SHOPEE' | 'SHOP' | 'FREESHIP' | 'OTHER';
+  /** Face value in thousands of đồng (e.g. 100 = giảm 100k; for % vouchers use the cap). */
+  valueK?: number;
   result?: HuntResult;
   resultAt?: number;
   /** User's first click relative to T-0 (observed, never simulated). */
